@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>osu2 - Level Editor</title>
+  <link rel="stylesheet" href="styling.css" />
+</head>
+<body>
+  <!-- Editor UI Overlay Panel -->
+  <div id="editor-interface">
+    <div class="editor-top-bar">
+      <a href="main.html" id="editor-back-btn" class="editor-ui-btn">Exit Editor</a>
+      
+      <!-- Metadata -->
+      <div class="meta-input-group">
+        <input type="text" id="editor-map-name" value="My Custom Beatmap" placeholder="Map Name...">
+        <input type="text" id="editor-cover-input" placeholder="Paste Cover Image URL...">
+        <select id="editor-save-slot">
+          <option value="slot_1">Save Slot 1</option>
+          <option value="slot_2">Save Slot 2</option>
+          <option value="slot_3">Save Slot 3</option>
+        </select>
+      </div>
+
+      <!-- Rhythm Settings -->
+      <div class="meta-input-group rhythm-settings">
+        <label for="editor-bpm-input">BPM:</label>
+        <input type="number" id="editor-bpm-input" value="120" min="40" max="300">
+        <label for="editor-snap-select">Snap:</label>
+        <select id="editor-snap-select">
+          <option value="4">1/4</option>
+          <option value="8">1/8</option>
+          <option value="16">1/16</option>
+        </select>
+      </div>
+
+      <!-- Audio Loading Tools -->
+      <div class="audio-input-group">
+        <label class="file-upload-btn">
+          📁 Load Audio
+          <input type="file" id="audio-file-loader" accept="audio/*, .mp3, .wav, .m4a, .ogg">
+        </label>
+        <input type="text" id="audio-url-loader" placeholder="Or paste audio URL...">
+        <button id="audio-url-btn" class="editor-ui-btn" type="button">Load</button>
+      </div>
+
+      <!-- Save & Reset Actions -->
+      <div class="meta-input-group">
+        <button id="editor-reset-btn" class="editor-ui-btn danger-btn" type="button">Remove All</button>
+        <button id="editor-save-btn" class="editor-ui-btn highlight-btn" type="button">💾 Save Map Slot</button>
+      </div>
+    </div>
+    
+    <!-- Standard Classic Timeline Bar -->
+    <div class="editor-bottom-controls">
+      <button id="editor-play-toggle" class="editor-ui-btn" type="button" disabled>▶ Play</button>
+      <div class="time-display"><span id="current-time-txt">00:00.00</span></div>
+      <input type="range" id="editor-timeline" min="0" value="0" step="0.001" disabled>
+    </div>
+  </div>
+
+  <audio id="editor-audio-node" preload="auto"></audio>
+  <canvas id="gameCanvas" tabindex="0" role="img" aria-label="Editor design workspace"></canvas>
+
+  <script src="main.js" defer></script>
+</body>
+</html>
