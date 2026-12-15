@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>osu2 - Pro Rhythm</title>
+  <link rel="stylesheet" href="styling.css" />
+</head>
+<body>
+  <noscript><p>JavaScript required.</p></noscript>
+
+  <!-- Panic Overlay (Flashes red when low HP) -->
+  <div id="low-health-overlay"></div>
+
+  <!-- Main Menu -->
+  <div id="main-menu" role="dialog">
+    <div class="menu-card">
+      <h1 class="title">osu2</h1>
+      <div class="menu-buttons">
+        <button id="play-btn" class="menu-btn">Play Custom Maps</button>
+        <a href="editer.html" class="menu-btn link-btn">Level Editor</a>
+      </div>
+      <div class="stats-panel">
+        <p>Last Score: <strong id="last-score-display">0</strong></p>
+        <p>Best Score: <strong id="best-score-display">0</strong></p>
+        <p>Max Combo: <strong id="max-combo-display">0</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Arcade HUD -->
+  <div id="game-hud" style="display: none;">
+    <!-- Top Stats -->
+    <div class="hud-top-left">
+      <div class="score-big" id="live-score">000000</div>
+      <div class="accuracy-small" id="live-accuracy">100.00%</div>
+    </div>
+    
+    <div class="hud-bottom-left">
+      <div class="combo-counter" id="live-combo">0x</div>
+    </div>
+
+    <!-- Bottom Center Health Bar -->
+    <div class="hud-bottom-center">
+      <div class="health-rail">
+        <div id="health-fill" class="health-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="result-overlay" style="display: none;">
+    <h1 id="result-title">FAILED</h1>
+    <p id="result-score">Score: 0</p>
+    <div class="result-buttons">
+      <button id="result-restart-btn" class="hud-btn">Retry</button>
+      <button id="result-menu-btn" class="hud-btn">Menu</button>
+    </div>
+  </div>
+
+  <audio id="game-audio-node" preload="auto"></audio>
+  <canvas id="gameCanvas"></canvas>
+  <script src="main.js" defer></script>
+</body>
+</html>
