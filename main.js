@@ -5,8 +5,8 @@ const circleLifetime = 1200;
 const hitGracePeriod = 200;
 
 function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+  canvas.width = Math.max(1, canvas.clientWidth);
+  canvas.height = Math.max(1, canvas.clientHeight);
 }
 
 window.addEventListener('resize', resizeCanvas);
@@ -122,8 +122,8 @@ if (document.getElementById('main-menu')) {
   const liveScoreTxt = document.getElementById('live-score');
   const liveAccuracyTxt = document.getElementById('live-accuracy');
   const liveComboTxt = document.getElementById('live-combo');
-  const playBtn = document.getElementById('play-btn');
   const audioNode = document.getElementById('game-audio-node');
+  const slotsContainer = document.getElementById('map-slots');
 
   let gameState = 'menu';
   let score = 0;
@@ -135,6 +135,7 @@ if (document.getElementById('main-menu')) {
 
   let activeMap = null;
   let hasAudio = false;
+  let hasBuiltinAudio = false;
   let gameStartTime = 0;
   let liveCircles = [];
   let noteIndex = 0;
@@ -168,72 +169,90 @@ if (document.getElementById('main-menu')) {
     }
   });
 
-  function openLevelSelector() {
-    const overlay = document.createElement('div');
-    overlay.className = 'selection-blur-overlay';
-
-    const cardContainer = document.createElement('div');
-    cardContainer.className = 'map-grid-scroller';
-
-    ['slot_1', 'slot_2', 'slot_3'].forEach(slot => {
+  function readMap(slot) {
+    try {
       const savedData = localStorage.getItem(`osu2_map_${slot}`);
+      if (!savedData) return null;
+      const map = JSON.parse(savedData);
+      return map && typeof map === 'object' && !Array.isArray(map) ? map : null;
+    } catch (error) {
+      console.error(`Could not read beatmap in ${slot}.`, error);
+      return null;
+    }
+  }
 
-      const card = document.createElement('div');
+  function renderSlots() {
+    slotsContainer.replaceChildren();
+
+    ['slot_1', 'slot_2', 'slot_3'].forEach((slot, index) => {
+      const map = readMap(slot);
+      const notes = Array.isArray(map?.hitObjects)
+        ? map.hitObjects.filter(note =>
+          note &&
+          Number.isFinite(Number(note.time)) &&
+          Number.isFinite(Number(note.x)) &&
+          Number.isFinite(Number(note.y))
+        )
+        : [];
+      const card = document.createElement('article');
+      const slotNumber = document.createElement('span');
+      const title = document.createElement('h2');
+      const details = document.createElement('p');
+      const actions = document.createElement('div');
+      const editLink = document.createElement('a');
+      const playButton = document.createElement('button');
+
       card.className = 'map-item-card';
-
-      if (savedData) {
-        const parsed = JSON.parse(savedData);
-
-        if (parsed.bgCoverUrl) {
-          card.style.backgroundImage =
-            `linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.8)), url('${parsed.bgCoverUrl}')`;
-        }
-
-        card.innerHTML =
-          `<h3>${parsed.songTitle}</h3><p>Notes: ${parsed.hitObjects.length}</p><button class="card-start-btn">Play</button>`;
-
-        card.querySelector('.card-start-btn').onclick = () => {
-          if (!parsed.hitObjects || parsed.hitObjects.length === 0) {
-            alert('This beatmap has 0 notes! Add some in the Level Editor first.');
-            return;
-          }
-
-          activeMap = parsed;
-
-          hasAudio = Boolean(
-            parsed.audioDataUrl && parsed.audioDataUrl.trim() !== ''
-          );
-
-          if (hasAudio) {
-            audioNode.src = parsed.audioDataUrl;
-          } else {
-            audioNode.removeAttribute('src');
-          }
-
-          document.body.removeChild(overlay);
-          startPlayMode();
+      slotNumber.className = 'slot-number';
+      slotNumber.textContent = `SLOT 0${index + 1}`;
+      title.textContent = map?.songTitle || 'Empty beatmap slot';
+      details.textContent = map
+        ? `${notes.length} notes · ${map.bpmSetting || 120} BPM`
+        : 'Create a beatmap or load one into this slot.';
+      actions.className = 'slot-actions';
+      editLink.className = 'slot-edit';
+      editLink.href = `editer.html?slot=${slot}`;
+      editLink.textContent = map ? 'Edit' : 'Create';
+      playButton.className = 'slot-play';
+      playButton.type = 'button';
+      playButton.textContent = 'Play';
+      playButton.disabled = notes.length === 0;
+      playButton.addEventListener('click', () => {
+        const scaleX = Number(map.canvasWidth) > 0
+          ? canvas.width / Number(map.canvasWidth)
+          : 1;
+        const scaleY = Number(map.canvasHeight) > 0
+          ? canvas.height / Number(map.canvasHeight)
+          : 1;
+        activeMap = {
+          ...map,
+          hitObjects: notes.map(note => ({
+            ...note,
+            x: Number(note.x) * scaleX,
+            y: Number(note.y) * scaleY
+          }))
         };
+        hasAudio = typeof activeMap.audioDataUrl === 'string' && Boolean(activeMap.audioDataUrl.trim());
+        hasBuiltinAudio = Boolean(activeMap.audioPreset && window.BuiltinAudio?.presets[activeMap.audioPreset]);
 
-      } else {
-        card.className += ' empty-card-slot';
-        card.innerHTML =
-          `<h3>Empty Slot</h3><p>Create a map in Editor</p>`;
+        if (hasAudio) audioNode.src = activeMap.audioDataUrl;
+        else audioNode.removeAttribute('src');
+
+        startPlayMode();
+      });
+
+      if (typeof map?.bgCoverUrl === 'string' && map.bgCoverUrl) {
+        card.style.backgroundImage =
+          `linear-gradient(160deg, rgba(10,12,18,.45), rgba(10,12,18,.94)), url("${map.bgCoverUrl.replace(/["\\]/g, '')}")`;
       }
 
-      cardContainer.appendChild(card);
+      actions.append(editLink, playButton);
+      card.append(slotNumber, title, details, actions);
+      slotsContainer.appendChild(card);
     });
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'close-selector-btn';
-    closeBtn.textContent = 'Close';
-
-    closeBtn.onclick = () => document.body.removeChild(overlay);
-
-    overlay.appendChild(cardContainer);
-    overlay.appendChild(closeBtn);
-
-    document.body.appendChild(overlay);
   }
+
+  renderSlots();
 
   function getSongTimeMs() {
     if (hasAudio && !audioNode.paused) {
@@ -282,6 +301,12 @@ if (document.getElementById('main-menu')) {
       audioNode.play().catch(() => {
         hasAudio = false;
       });
+    } else if (hasBuiltinAudio) {
+      window.BuiltinAudio.start(
+        activeMap.audioPreset,
+        Number(activeMap.bpmSetting) || 120,
+        0
+      ).catch(error => console.error('Could not start built-in audio.', error));
     }
 
     requestAnimationFrame(animatePlay);
@@ -326,6 +351,7 @@ if (document.getElementById('main-menu')) {
     document.body.classList.remove('playing-mode');
 
     if (hasAudio) audioNode.pause();
+    if (hasBuiltinAudio) window.BuiltinAudio.stop();
 
     gameHud.style.display = 'none';
     panicOverlay.className = '';
@@ -560,13 +586,12 @@ if (document.getElementById('main-menu')) {
     document.body.classList.remove('playing-mode');
 
     resultOverlay.style.display = 'none';
-    mainMenu.style.display = 'flex';
+    mainMenu.style.display = '';
 
     document.body.style.backgroundImage = 'none';
     document.body.style.backgroundColor = '#0d0e12';
+    renderSlots();
   };
-
-  playBtn.onclick = openLevelSelector;
 }
 // ==========================================
 // 2. EDITOR ENGINE (editer.html)
