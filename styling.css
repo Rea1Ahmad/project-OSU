@@ -1,0 +1,64 @@
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; cursor: default; }
+body, html { width: 100%; height: 100%; overflow: hidden; background: #0d0e12; font-family: 'Segoe UI', sans-serif; color: #fff; }
+
+/* Disable default cursor on canvas to draw our own */
+#gameCanvas { cursor: none; display: block; width: 100%; height: 100%; }
+
+/* --- 1. MENUS --- */
+#main-menu { position: absolute; top:0; left:0; width:100%; height:100%; display:flex; justify-content:center; align-items:center; background: rgba(13,14,18,0.9); z-index:10; }
+.menu-card { background: #161922; padding: 2.5rem; border-radius: 15px; border: 2px solid #ff66aa; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 0 50px rgba(255,102,170,0.15); }
+.title { font-size: 4rem; color: #ff66aa; margin-bottom: 2rem; font-style: italic; letter-spacing: -3px; text-shadow: 0 0 20px rgba(255,102,170,0.5); }
+.menu-btn { background: #222738; color: #fff; border: 1px solid #444; padding: 1rem; width: 100%; font-weight: bold; border-radius: 8px; margin-bottom: 10px; cursor: pointer; display: block; text-decoration: none; transition: 0.2s; }
+.menu-btn:hover { background: #ff66aa; border-color: #ff66aa; transform: scale(1.02); }
+.stats-panel { margin-top: 20px; text-align: left; border-left: 3px solid #00ffcc; padding-left: 15px; font-size: 0.9rem; color: #aaa; }
+.stats-panel strong { color: #00ffcc; float: right; }
+
+/* --- 2. ARCADE HUD (New) --- */
+#game-hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+
+.hud-top-left { position: absolute; top: 20px; left: 30px; }
+.score-big { font-family: 'Consolas', monospace; font-size: 2.5rem; font-weight: bold; text-shadow: 0 0 10px rgba(0,0,0,0.5); }
+.accuracy-small { font-size: 1.2rem; color: #aaa; }
+
+.hud-bottom-left { position: absolute; bottom: 30px; left: 30px; }
+.combo-counter { font-size: 4rem; font-weight: bold; color: #00ffcc; opacity: 0.8; font-style: italic; text-shadow: 0 0 20px rgba(0,255,204,0.4); transform-origin: bottom left; animation: pulseCombo 0.1s; }
+
+.hud-bottom-center { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); width: 60%; max-width: 600px; display: flex; justify-content: center; }
+.health-rail { width: 100%; height: 12px; background: rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+.health-fill { width: 100%; height: 100%; background: #00ffcc; box-shadow: 0 0 20px #00ffcc; transition: width 0.1s linear, background 0.3s; }
+
+/* Critical Health Effect */
+#low-health-overlay { position: fixed; top:0; left:0; width:100%; height:100%; pointer-events: none; z-index: 1; box-shadow: inset 0 0 100px rgba(255,0,0,0); transition: 0.3s; opacity: 0; }
+.critical-state { opacity: 1 !important; box-shadow: inset 0 0 150px rgba(255,0,0,0.6) !important; animation: heartbeat 1s infinite; }
+
+@keyframes heartbeat { 0% { opacity: 0.8; } 50% { opacity: 0.4; } 100% { opacity: 0.8; } }
+
+/* --- 3. EDITOR FIXES --- */
+#editor-interface { display: flex; flex-direction: column; height: 100%; pointer-events: none; }
+.editor-top-bar { pointer-events: auto; background: #11141a; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 15px; border-bottom: 1px solid #333; z-index: 20; align-items: center; }
+.editor-bottom-controls { pointer-events: auto; background: #11141a; padding: 15px 20px; border-top: 1px solid #333; display: flex; align-items: center; gap: 20px; z-index: 20; position: absolute; bottom: 0; width: 100%; }
+
+/* Input styling fixes */
+.meta-input-group { display: flex; gap: 10px; align-items: center; }
+input, select { background: #000; border: 1px solid #444; color: #fff; padding: 5px 10px; border-radius: 4px; }
+.editor-ui-btn { background: #333; color: #fff; border: 1px solid #555; padding: 5px 15px; cursor: pointer; border-radius: 4px; }
+.editor-ui-btn:hover { background: #444; border-color: #fff; }
+.danger-btn { color: #ff5555; border-color: #ff5555; }
+.danger-btn.confirm-state { background: #ff0000; color: #fff; }
+.highlight-btn { border-color: #00ffcc; color: #00ffcc; }
+#editor-timeline { flex-grow: 1; cursor: pointer; }
+
+/* Results Screen */
+#result-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.9); z-index: 50; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+#result-title { font-size: 5rem; font-style: italic; margin-bottom: 20px; }
+.result-buttons { display: flex; gap: 20px; pointer-events: auto; }
+
+/* Selector */
+.selection-blur-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(10,11,15,0.95); z-index: 99; display: flex; flex-direction: column; justify-content: center; }
+.map-grid-scroller { display: flex; gap: 20px; overflow-x: auto; padding: 40px; width: 100%; justify-content: center; }
+.map-item-card { width: 250px; height: 350px; background: #222; border: 1px solid #444; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; background-size: cover; background-position: center; position: relative; transition: 0.2s; }
+.map-item-card:hover { transform: scale(1.05); border-color: #00ffcc; box-shadow: 0 0 20px rgba(0,255,204,0.3); }
+.map-item-card h3 { margin-top: auto; background: rgba(0,0,0,0.8); padding: 5px; }
+.card-start-btn { margin-top: 10px; padding: 10px; background: #00ffcc; border: none; font-weight: bold; cursor: pointer; }
+.close-selector-btn { margin-top: 20px; background: transparent; border: 1px solid #ff3333; color: #ff3333; padding: 10px 30px; border-radius: 20px; cursor: pointer; }
+
