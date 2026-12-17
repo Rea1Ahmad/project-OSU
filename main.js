@@ -218,18 +218,20 @@ if (document.getElementById('main-menu')) {
       playButton.textContent = 'Play';
       playButton.disabled = notes.length === 0;
       playButton.addEventListener('click', () => {
-        const scaleX = Number(map.canvasWidth) > 0
-          ? canvas.width / Number(map.canvasWidth)
-          : 1;
-        const scaleY = Number(map.canvasHeight) > 0
-          ? canvas.height / Number(map.canvasHeight)
-          : 1;
+        const viewportWidth = Number(map.viewportWidth) || canvas.width;
+        const viewportHeight = Number(map.viewportHeight) || canvas.height;
+        const scaleX = canvas.width / (Number(map.canvasWidth) || canvas.width);
+        const scaleY = canvas.height / (Number(map.canvasHeight) || canvas.height);
         activeMap = {
           ...map,
           hitObjects: notes.map(note => ({
             ...note,
-            x: Number(note.x) * scaleX,
-            y: Number(note.y) * scaleY
+            x: map.coordinateSpace === 'stage'
+              ? (Number(map.canvasLeft || 0) + Number(note.x) * scaleX) * canvas.width / viewportWidth
+              : Number(note.x) * canvas.width / (Number(map.canvasWidth) || canvas.width),
+            y: map.coordinateSpace === 'stage'
+              ? (Number(map.canvasTop || 0) + Number(note.y) * scaleY) * canvas.height / viewportHeight
+              : Number(note.y) * canvas.height / (Number(map.canvasHeight) || canvas.height)
           }))
         };
         hasAudio = typeof activeMap.audioDataUrl === 'string' && Boolean(activeMap.audioDataUrl.trim());

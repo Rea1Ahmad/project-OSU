@@ -160,8 +160,12 @@ function readSlot(slot) {
 function loadSlot(slot) {
   stopPlayback();
   const map = readSlot(slot);
-  const scaleX = Number(map?.canvasWidth) > 0 ? canvas.width / Number(map.canvasWidth) : 1;
-  const scaleY = Number(map?.canvasHeight) > 0 ? canvas.height / Number(map.canvasHeight) : 1;
+  const rect = canvas.getBoundingClientRect();
+  const savedWidth = Number(map?.canvasWidth) || window.innerWidth;
+  const savedHeight = Number(map?.canvasHeight) || window.innerHeight;
+  const isStageMap = map?.coordinateSpace === 'stage';
+  const scaleX = isStageMap ? canvas.width / savedWidth : window.innerWidth / savedWidth;
+  const scaleY = isStageMap ? canvas.height / savedHeight : window.innerHeight / savedHeight;
   mapNotes = Array.isArray(map?.hitObjects)
     ? map.hitObjects.filter(note =>
       Number.isFinite(Number(note.time)) &&
@@ -169,8 +173,8 @@ function loadSlot(slot) {
       Number.isFinite(Number(note.y))
     ).map(note => ({
       time: Number(note.time),
-      x: Number(note.x) * scaleX,
-      y: Number(note.y) * scaleY
+      x: Number(note.x) * scaleX - (isStageMap ? 0 : rect.left),
+      y: Number(note.y) * scaleY - (isStageMap ? 0 : rect.top)
     }))
     : [];
   cachedAudioData = typeof map?.audioDataUrl === 'string' ? map.audioDataUrl : '';
@@ -308,13 +312,9 @@ coverInput.addEventListener('input', () => updateCoverPreview(coverInput.value))
 
 canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('mousedown', event => {
-  const stageRect = editorStage.getBoundingClientRect();
-  if (
-    event.clientX < stageRect.left || event.clientX > stageRect.right ||
-    event.clientY < stageRect.top || event.clientY > stageRect.bottom
-  ) return;
-  const x = event.clientX;
-  const y = event.clientY;
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
   const time = getSnappedTime(getEditorTimeMs());
 
   if (event.button === 0) {
@@ -370,8 +370,13 @@ saveBtn.addEventListener('click', () => {
     audioSource,
     bgCoverUrl: coverInput.value.trim(),
     bpmSetting: Math.min(300, Math.max(40, Number(bpmInput.value) || 120)),
+    coordinateSpace: 'stage',
     canvasWidth: canvas.width,
     canvasHeight: canvas.height,
+    canvasLeft: canvas.getBoundingClientRect().left,
+    canvasTop: canvas.getBoundingClientRect().top,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
     hitObjects: mapNotes
   };
 
