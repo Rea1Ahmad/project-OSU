@@ -77,16 +77,16 @@
         </label>
         <div class="url-audio-control">
           <input type="url" id="audio-url-loader" placeholder="https://example.com/track.mp3">
-          <button id="audio-url-btn" class="editor-ui-btn" type="button">Load URL</button>
+          <button id="audio-url-btn" class="editor-ui-btn audio-load-btn" type="button">Load URL</button>
         </div>
         <span id="audio-file-name" class="audio-file-name">No custom track loaded</span>
       </div>
     </section>
 
     <section class="editor-stage" aria-label="Beatmap canvas">
-      <div class="stage-hint"><span class="hint-dot"></span> Click to place · Right-click a note to remove</div>
+      <div class="stage-hint"><span class="hint-dot"></span> Drag to draw a moving note · Right-click its head or tail to remove</div>
       <div class="stage-note-count"><strong id="editor-note-count">0</strong> notes</div>
-      <canvas id="gameCanvas" tabindex="0" role="img" aria-label="Click to place notes on the beatmap"></canvas>
+      <canvas id="gameCanvas" tabindex="0" role="img" aria-label="Drag to draw moving notes on the beatmap"></canvas>
     </section>
 
     <footer class="editor-bottom-controls">
@@ -100,6 +100,6 @@
 
   <audio id="editor-audio-node" preload="auto"></audio>
   <script src="audio-presets.js" defer></script>
-  <script src="editor.js" defer></script>
+  <script type="module" src="editor.js"></script>
 </body>
 </html>

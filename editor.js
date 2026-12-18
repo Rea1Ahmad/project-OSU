@@ -1,3 +1,5 @@
+import { drawDottedPath, sliderColor, sliderGeometry, sliderPosition } from './js/slider.js';
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const audioNode = document.getElementById('editor-audio-node');
@@ -32,6 +34,7 @@ let playbackStartedAt = 0;
 let editorPlaying = false;
 let dirty = false;
 let confirmResetTimer;
+let draftSlider = null;
 
 function resizeCanvas() {
   canvas.width = Math.max(1, canvas.clientWidth);
@@ -62,6 +65,14 @@ function refreshDuration(duration) {
 
 function updateNoteCount() {
   noteCount.textContent = String(mapNotes.length);
+}
+
+function defaultSliderEnd(x, y) {
+  const direction = x < canvas.width * 0.68 ? 1 : -1;
+  return {
+    x: Math.max(32, Math.min(Math.max(32, canvas.width - 32), x + direction * 110)),
+    y: Math.max(32, Math.min(Math.max(32, canvas.height - 32), y))
+  };
 }
 
 function updateCoverPreview(url) {
@@ -174,7 +185,10 @@ function loadSlot(slot) {
     ).map(note => ({
       time: Number(note.time),
       x: Number(note.x) * scaleX - (isStageMap ? 0 : rect.left),
-      y: Number(note.y) * scaleY - (isStageMap ? 0 : rect.top)
+      y: Number(note.y) * scaleY - (isStageMap ? 0 : rect.top),
+      ...(note.endX !== undefined ? { endX: Number(note.endX) * scaleX - (isStageMap ? 0 : rect.left) } : {}),
+      ...(note.endY !== undefined ? { endY: Number(note.endY) * scaleY - (isStageMap ? 0 : rect.top) } : {}),
+      ...(Number.isFinite(Number(note.durationMs)) ? { durationMs: Number(note.durationMs) } : {})
     }))
     : [];
   cachedAudioData = typeof map?.audioDataUrl === 'string' ? map.audioDataUrl : '';
@@ -315,17 +329,25 @@ canvas.addEventListener('mousedown', event => {
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
-  const time = getSnappedTime(getEditorTimeMs());
 
   if (event.button === 0) {
-    mapNotes.push({ time: Math.floor(time), x: Math.floor(x), y: Math.floor(y) });
-    mapNotes.sort((a, b) => a.time - b.time);
-    dirty = true;
-    updateNoteCount();
+    draftSlider = {
+      time: Math.floor(getSnappedTime(getEditorTimeMs())),
+      x: Math.floor(x),
+      y: Math.floor(y),
+      endX: Math.floor(x),
+      endY: Math.floor(y)
+    };
   } else if (event.button === 2) {
     for (let i = mapNotes.length - 1; i >= 0; i--) {
-      const note = mapNotes[i];
-      if (Math.abs(note.time - getEditorTimeMs()) <= 1500 && Math.hypot(x - note.x, y - note.y) <= 48) {
+      const note = sliderGeometry(mapNotes[i], canvas.width, canvas.height);
+      if (
+        Math.abs(mapNotes[i].time - getEditorTimeMs()) <= 1500 &&
+        Math.min(
+          Math.hypot(x - note.x, y - note.y),
+          Math.hypot(x - note.endX, y - note.endY)
+        ) <= 48
+      ) {
         mapNotes.splice(i, 1);
         dirty = true;
         updateNoteCount();
@@ -333,6 +355,29 @@ canvas.addEventListener('mousedown', event => {
       }
     }
   }
+});
+
+canvas.addEventListener('mousemove', event => {
+  if (!draftSlider) return;
+  const rect = canvas.getBoundingClientRect();
+  draftSlider.endX = Math.max(32, Math.min(canvas.width - 32, event.clientX - rect.left));
+  draftSlider.endY = Math.max(32, Math.min(canvas.height - 32, event.clientY - rect.top));
+});
+
+window.addEventListener('mouseup', event => {
+  if (event.button !== 0 || !draftSlider) return;
+  const distance = Math.hypot(draftSlider.endX - draftSlider.x, draftSlider.endY - draftSlider.y);
+  if (distance < 12) {
+    const end = defaultSliderEnd(draftSlider.x, draftSlider.y);
+    draftSlider.endX = end.x;
+    draftSlider.endY = end.y;
+  }
+  draftSlider.durationMs = Math.max(600, Math.min(3000, 120000 / (Number(bpmInput.value) || 120)));
+  mapNotes.push(draftSlider);
+  mapNotes.sort((a, b) => a.time - b.time);
+  draftSlider = null;
+  dirty = true;
+  updateNoteCount();
 });
 
 resetBtn.addEventListener('click', () => {
@@ -398,33 +443,55 @@ window.addEventListener('keydown', event => {
 });
 
 function drawEditorNote(note, index, currentTime) {
+  const geometry = sliderGeometry(note, canvas.width, canvas.height);
   const untilHit = note.time - currentTime;
-  if (untilHit > circleLifetime || untilHit < -1000) return;
-  const progress = Math.max(0, Math.min(1, 1 - untilHit / circleLifetime));
-  const x = note.x;
-  const y = note.y;
+  if (untilHit > circleLifetime || currentTime >= note.time + geometry.durationMs) return;
+  const color = sliderColor(index);
+  drawDottedPath(
+    ctx,
+    { x: geometry.x, y: geometry.y },
+    { x: geometry.endX, y: geometry.endY },
+    `${color}99`,
+    13,
+    2
+  );
 
-  ctx.globalAlpha = untilHit < 0 ? 0.38 : Math.max(0.25, progress);
-  ctx.beginPath();
-  ctx.arc(x, y, 45, 0, Math.PI * 2);
-  ctx.fillStyle = '#171a22';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#ff66aa';
-  ctx.stroke();
-  if (untilHit >= 0) {
+  if (untilHit <= 0) {
+    const progress = Math.max(0, Math.min(1, (currentTime - note.time) / geometry.durationMs));
+    const position = sliderPosition(geometry, progress);
     ctx.beginPath();
-    ctx.arc(x, y, 45 + 90 * (1 - progress), 0, Math.PI * 2);
+    ctx.arc(position.x, position.y, 48, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.lineWidth = 2;
-    ctx.strokeStyle = `rgba(0,230,189,${progress})`;
     ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(position.x, position.y, 22, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    return;
   }
-  ctx.globalAlpha = 1;
+
+  const progress = Math.max(0, Math.min(1, 1 - untilHit / circleLifetime));
+  ctx.beginPath();
+  ctx.arc(geometry.x, geometry.y, 42, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(12,15,23,.94)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(geometry.x, geometry.y, 42 + 92 * (1 - progress), 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = `rgba(255,255,255,${0.18 + progress * 0.7})`;
+  ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.font = '700 18px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(index + 1), x, y);
+  ctx.fillText(String(index + 1), geometry.x, geometry.y);
 }
 
 function animateEditor() {
@@ -443,6 +510,18 @@ function animateEditor() {
 
   timeLabel.textContent = formatTime(currentTime);
   mapNotes.forEach((note, index) => drawEditorNote(note, index, currentTime));
+  if (draftSlider) {
+    const end = { x: draftSlider.endX, y: draftSlider.endY };
+    drawDottedPath(ctx, { x: draftSlider.x, y: draftSlider.y }, end, 'rgba(255,255,255,.65)', 13, 2);
+    ctx.beginPath();
+    ctx.arc(draftSlider.x, draftSlider.y, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#38d9ff';
+    ctx.fill();
+  }
   requestAnimationFrame(animateEditor);
 }
 
