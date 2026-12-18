@@ -47,8 +47,28 @@
         </select>
       </label>
       <label class="field">
-        <span>Cover image <small>optional</small></span>
-        <input type="url" id="editor-cover-input" placeholder="Paste an image URL">
+        <span>Song background <small>optional</small></span>
+        <input type="url" id="editor-cover-input" placeholder="Paste a background image URL">
+      </label>
+      <label class="field note-tool-field">
+        <span>Note tool</span>
+        <select id="editor-note-type">
+          <option value="click">Click note</option>
+          <option value="key">Number key</option>
+          <option value="path">Moving path</option>
+        </select>
+      </label>
+      <label class="field note-tool-field">
+        <span>Required key</span>
+        <select id="editor-note-key">
+          <option value="1">Press 1</option>
+          <option value="2">Press 2</option>
+          <option value="3">Press 3</option>
+        </select>
+      </label>
+      <label class="field note-tool-field">
+        <span>Path speed <small>px/sec</small></span>
+        <input type="number" id="editor-note-speed" value="180" min="30" max="1200" step="10">
       </label>
     </section>
 
@@ -84,7 +104,7 @@
     </section>
 
     <section class="editor-stage" aria-label="Beatmap canvas">
-      <div class="stage-hint"><span class="hint-dot"></span> Click to place · Right-click a note to remove</div>
+      <div class="stage-hint" id="editor-stage-hint"><span class="hint-dot"></span> Click to place · Right-click a note to remove</div>
       <div class="stage-note-count"><strong id="editor-note-count">0</strong> notes</div>
       <canvas id="gameCanvas" tabindex="0" role="img" aria-label="Click to place notes on the beatmap"></canvas>
     </section>
@@ -100,6 +120,6 @@
 
   <audio id="editor-audio-node" preload="auto"></audio>
   <script src="audio-presets.js" defer></script>
-  <script src="editor.js" defer></script>
+  <script type="module" src="editor.js"></script>
 </body>
 </html>

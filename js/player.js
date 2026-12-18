@@ -1,5 +1,6 @@
 import { HitCircle } from './hit-circle.js';
 import { readMapNotes, saveResult } from './storage.js';
+import { getVisibleLifetimeMs, positionAt } from '../notes/note-types.js';
 
 export class RhythmPlayer {
   constructor(canvas, library) {
@@ -91,15 +92,22 @@ export class RhythmPlayer {
     return {
       ...map,
       hitObjects: readMapNotes(map)
-        .map(note => ({
-          ...note,
-          x: map.coordinateSpace === 'stage'
-            ? (Number(map.canvasLeft || 0) + Number(note.x) * scaleX) * this.canvas.width / viewportWidth
-            : Number(note.x) * this.canvas.width / savedWidth,
-          y: map.coordinateSpace === 'stage'
-            ? (Number(map.canvasTop || 0) + Number(note.y) * scaleY) * this.canvas.height / viewportHeight
-            : Number(note.y) * this.canvas.height / savedHeight
-        }))
+        .map(note => {
+          const scalePoint = point => ({
+            x: Math.max(45, Math.min(this.canvas.width - 45, map.coordinateSpace === 'stage'
+              ? (Number(map.canvasLeft || 0) + Number(point.x) * scaleX) * this.canvas.width / viewportWidth
+              : Number(point.x) * this.canvas.width / savedWidth)),
+            y: Math.max(45, Math.min(this.canvas.height - 45, map.coordinateSpace === 'stage'
+              ? (Number(map.canvasTop || 0) + Number(point.y) * scaleY) * this.canvas.height / viewportHeight
+              : Number(point.y) * this.canvas.height / savedHeight))
+          });
+          return {
+            ...note,
+            ...scalePoint(note),
+            type: note.type || 'click',
+            ...(note.pathEnd ? { pathEnd: scalePoint(note.pathEnd) } : {})
+          };
+        })
         .sort((a, b) => a.time - b.time)
     };
   }
@@ -141,8 +149,12 @@ export class RhythmPlayer {
       if (
         this.state === 'playing' &&
         !event.repeat &&
-        (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'x')
-      ) this.attemptHit();
+        (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'x' ||
+          ['1', '2', '3'].includes(event.key))
+      ) {
+        if (['1', '2', '3'].includes(event.key)) this.attemptHit('key', Number(event.key));
+        else this.attemptHit('pointer');
+      }
     });
     document.getElementById('result-restart-btn').addEventListener('click', () => {
       this.start(this.originalMap);
@@ -150,12 +162,20 @@ export class RhythmPlayer {
     document.getElementById('result-menu-btn').addEventListener('click', () => this.returnToMenu());
   }
 
-  attemptHit() {
+  attemptHit(inputType = 'pointer', keyNumber = null) {
     if (this.state !== 'playing') return;
     const songTime = this.songTime();
     for (let i = 0; i < this.liveCircles.length; i++) {
       const circle = this.liveCircles[i];
-      if (Math.hypot(this.cursor.x - circle.x, this.cursor.y - circle.y) > circle.radius) continue;
+      const position = positionAt(circle.note, songTime);
+      circle.x = position.x;
+      circle.y = position.y;
+      if (circle.note.type === 'key') {
+        if (inputType !== 'key' || Number(circle.note.keyNumber || 1) !== keyNumber) continue;
+      } else {
+        if (inputType !== 'pointer') continue;
+        if (Math.hypot(this.cursor.x - circle.x, this.cursor.y - circle.y) > circle.radius) continue;
+      }
       const diff = Math.abs(songTime - circle.hitTime);
       if (diff > 600) return;
 
@@ -189,10 +209,11 @@ export class RhythmPlayer {
 
     while (
       this.noteIndex < this.map.hitObjects.length &&
-      songTime >= this.map.hitObjects[this.noteIndex].time - 1200
+      songTime >= this.map.hitObjects[this.noteIndex].time -
+        getVisibleLifetimeMs(this.map.hitObjects[this.noteIndex])
     ) {
       const note = this.map.hitObjects[this.noteIndex];
-      this.liveCircles.push(new HitCircle(this.ctx, note.x, note.y, note.time, this.noteIndex + 1));
+      this.liveCircles.push(new HitCircle(this.ctx, note, this.noteIndex + 1));
       this.noteIndex++;
     }
 

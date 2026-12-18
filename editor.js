@@ -1,3 +1,10 @@
+import {
+  drawPath,
+  getNoteLabel,
+  getVisibleLifetimeMs,
+  positionAt
+} from './notes/note-types.js';
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const audioNode = document.getElementById('editor-audio-node');
@@ -20,8 +27,11 @@ const coverInput = document.getElementById('editor-cover-input');
 const noteCount = document.getElementById('editor-note-count');
 const status = document.getElementById('editor-status');
 const editorStage = document.querySelector('.editor-stage');
+const noteTypeSelect = document.getElementById('editor-note-type');
+const noteKeySelect = document.getElementById('editor-note-key');
+const noteSpeedInput = document.getElementById('editor-note-speed');
+const stageHint = document.getElementById('editor-stage-hint');
 
-const circleLifetime = 1200;
 const allowedSlots = ['slot_1', 'slot_2', 'slot_3'];
 let mapNotes = [];
 let cachedAudioData = '';
@@ -32,10 +42,16 @@ let playbackStartedAt = 0;
 let editorPlaying = false;
 let dirty = false;
 let confirmResetTimer;
+let pendingPathStart = null;
 
 function resizeCanvas() {
   canvas.width = Math.max(1, canvas.clientWidth);
   canvas.height = Math.max(1, canvas.clientHeight);
+  mapNotes = mapNotes.map(note => ({
+    ...note,
+    ...clampToNoteBounds(note),
+    ...(note.pathEnd ? { pathEnd: clampToNoteBounds(note.pathEnd) } : {})
+  }));
 }
 
 window.addEventListener('resize', resizeCanvas);
@@ -62,6 +78,32 @@ function refreshDuration(duration) {
 
 function updateNoteCount() {
   noteCount.textContent = String(mapNotes.length);
+}
+
+function getNoteBounds() {
+  const radius = 45;
+  return {
+    minX: radius,
+    maxX: Math.max(radius, canvas.width - radius),
+    minY: radius,
+    maxY: Math.max(radius, canvas.height - radius)
+  };
+}
+
+function clampToNoteBounds(point) {
+  const bounds = getNoteBounds();
+  return {
+    x: Math.max(bounds.minX, Math.min(bounds.maxX, point.x)),
+    y: Math.max(bounds.minY, Math.min(bounds.maxY, point.y))
+  };
+}
+
+function updateNoteTools() {
+  noteKeySelect.disabled = noteTypeSelect.value !== 'key';
+  noteSpeedInput.disabled = noteTypeSelect.value !== 'path';
+  stageHint.innerHTML = noteTypeSelect.value === 'path'
+    ? '<span class="hint-dot"></span> Moving path: click start, then destination · Stay inside the barrier'
+    : '<span class="hint-dot"></span> Click to place inside the barrier · Right-click to remove';
 }
 
 function updateCoverPreview(url) {
@@ -171,11 +213,19 @@ function loadSlot(slot) {
       Number.isFinite(Number(note.time)) &&
       Number.isFinite(Number(note.x)) &&
       Number.isFinite(Number(note.y))
-    ).map(note => ({
-      time: Number(note.time),
-      x: Number(note.x) * scaleX - (isStageMap ? 0 : rect.left),
-      y: Number(note.y) * scaleY - (isStageMap ? 0 : rect.top)
-    }))
+    ).map(note => {
+      const scalePoint = point => clampToNoteBounds({
+        x: Number(point.x) * scaleX - (isStageMap ? 0 : rect.left),
+        y: Number(point.y) * scaleY - (isStageMap ? 0 : rect.top)
+      });
+      return {
+        ...note,
+        ...scalePoint(note),
+        time: Number(note.time),
+        type: note.type || 'click',
+        ...(note.pathEnd ? { pathEnd: scalePoint(note.pathEnd) } : {})
+      };
+    })
     : [];
   cachedAudioData = typeof map?.audioDataUrl === 'string' ? map.audioDataUrl : '';
   mapNameInput.value = map?.songTitle || 'My Custom Beatmap';
@@ -184,6 +234,7 @@ function loadSlot(slot) {
   updateCoverPreview(coverInput.value);
   refreshDuration(Number(map?.totalDurationMs) || 60000);
   playbackOffsetMs = 0;
+  pendingPathStart = null;
   timeline.value = '0';
   urlLoader.value = typeof map?.audioUrl === 'string' ? map.audioUrl : '';
 
@@ -304,28 +355,77 @@ audioNode.addEventListener('loadedmetadata', () => {
   }
 });
 
-for (const input of [mapNameInput, bpmInput, snapSelect, coverInput]) {
+for (const input of [
+  mapNameInput,
+  bpmInput,
+  snapSelect,
+  coverInput,
+  noteTypeSelect,
+  noteKeySelect,
+  noteSpeedInput
+]) {
   input.addEventListener('input', () => { dirty = true; });
   input.addEventListener('change', () => { dirty = true; });
 }
 coverInput.addEventListener('input', () => updateCoverPreview(coverInput.value));
+noteTypeSelect.addEventListener('change', () => {
+  pendingPathStart = null;
+  updateNoteTools();
+});
+updateNoteTools();
 
 canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('mousedown', event => {
   const rect = canvas.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
+  const point = clampToNoteBounds({
+    x: event.clientX - rect.left,
+    y: event.clientY - rect.top
+  });
+  const x = Math.floor(point.x);
+  const y = Math.floor(point.y);
   const time = getSnappedTime(getEditorTimeMs());
 
   if (event.button === 0) {
-    mapNotes.push({ time: Math.floor(time), x: Math.floor(x), y: Math.floor(y) });
-    mapNotes.sort((a, b) => a.time - b.time);
+    if (noteTypeSelect.value === 'path') {
+      if (!pendingPathStart) {
+        pendingPathStart = { time: Math.floor(time), x, y };
+        dirty = true;
+      } else {
+        mapNotes.push({
+          ...pendingPathStart,
+          type: 'path',
+          pathEnd: { x, y },
+          speed: Math.max(30, Math.min(1200, Number(noteSpeedInput.value) || 180))
+        });
+        pendingPathStart = null;
+        mapNotes.sort((a, b) => a.time - b.time);
+      }
+    } else {
+      const note = {
+        time: Math.floor(time),
+        x,
+        y,
+        type: noteTypeSelect.value
+      };
+      if (note.type === 'key') note.keyNumber = Number(noteKeySelect.value);
+      mapNotes.push(note);
+      mapNotes.sort((a, b) => a.time - b.time);
+    }
     dirty = true;
     updateNoteCount();
   } else if (event.button === 2) {
     for (let i = mapNotes.length - 1; i >= 0; i--) {
       const note = mapNotes[i];
-      if (Math.abs(note.time - getEditorTimeMs()) <= 1500 && Math.hypot(x - note.x, y - note.y) <= 48) {
+      const startDistance = Math.hypot(x - note.x, y - note.y);
+      const endDistance = note.pathEnd
+        ? Math.hypot(x - note.pathEnd.x, y - note.pathEnd.y)
+        : Infinity;
+      const currentPosition = positionAt(note, getEditorTimeMs());
+      const currentDistance = Math.hypot(x - currentPosition.x, y - currentPosition.y);
+      if (
+        Math.abs(note.time - getEditorTimeMs()) <= Math.max(1500, getVisibleLifetimeMs(note)) &&
+        Math.min(startDistance, endDistance, currentDistance) <= 48
+      ) {
         mapNotes.splice(i, 1);
         dirty = true;
         updateNoteCount();
@@ -348,6 +448,7 @@ resetBtn.addEventListener('click', () => {
   }
 
   mapNotes = [];
+  pendingPathStart = null;
   dirty = true;
   updateNoteCount();
   resetBtn.classList.remove('confirm-state');
@@ -399,11 +500,12 @@ window.addEventListener('keydown', event => {
 
 function drawEditorNote(note, index, currentTime) {
   const untilHit = note.time - currentTime;
-  if (untilHit > circleLifetime || untilHit < -1000) return;
-  const progress = Math.max(0, Math.min(1, 1 - untilHit / circleLifetime));
-  const x = note.x;
-  const y = note.y;
+  const lifetime = getVisibleLifetimeMs(note);
+  if (untilHit > lifetime || untilHit < -1000) return;
+  const progress = Math.max(0, Math.min(1, 1 - untilHit / lifetime));
+  const { x, y } = positionAt(note, currentTime);
 
+  drawPath(ctx, note, 0.85);
   ctx.globalAlpha = untilHit < 0 ? 0.38 : Math.max(0.25, progress);
   ctx.beginPath();
   ctx.arc(x, y, 45, 0, Math.PI * 2);
@@ -424,7 +526,7 @@ function drawEditorNote(note, index, currentTime) {
   ctx.font = '700 18px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(index + 1), x, y);
+  ctx.fillText(getNoteLabel(note, index + 1), x, y);
 }
 
 function animateEditor() {
@@ -442,7 +544,28 @@ function animateEditor() {
   }
 
   timeLabel.textContent = formatTime(currentTime);
+  const bounds = getNoteBounds();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,230,189,.8)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 7]);
+  ctx.strokeRect(
+    bounds.minX,
+    bounds.minY,
+    Math.max(0, bounds.maxX - bounds.minX),
+    Math.max(0, bounds.maxY - bounds.minY)
+  );
+  ctx.restore();
   mapNotes.forEach((note, index) => drawEditorNote(note, index, currentTime));
+  if (pendingPathStart) {
+    ctx.beginPath();
+    ctx.arc(pendingPathStart.x, pendingPathStart.y, 45, 0, Math.PI * 2);
+    ctx.strokeStyle = '#00e6bd';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   requestAnimationFrame(animateEditor);
 }
 

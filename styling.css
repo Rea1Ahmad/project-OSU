@@ -210,6 +210,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: #0d1017;
   color: #fff;
 }
+.note-tool-field input, .note-tool-field select { height: 42px; }
 .field input::placeholder, .url-audio-control input::placeholder { color: #626a7a; }
 .audio-panel { padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: rgba(21,25,35,.88); }
 .audio-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
