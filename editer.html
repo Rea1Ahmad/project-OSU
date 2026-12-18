@@ -3,66 +3,103 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>osu2 - Level Editor</title>
+  <title>osu2 — Beatmap editor</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styling.css" />
 </head>
-<body>
-  <!-- Editor UI Overlay Panel -->
-  <div id="editor-interface">
-    <div class="editor-top-bar">
-      <a href="main.html" id="editor-back-btn" class="editor-ui-btn">Exit Editor</a>
-      
-      <!-- Metadata -->
-      <div class="meta-input-group">
-        <input type="text" id="editor-map-name" value="My Custom Beatmap" placeholder="Map Name...">
-        <input type="text" id="editor-cover-input" placeholder="Paste Cover Image URL...">
+<body class="editor-page">
+  <main id="editor-interface">
+    <header class="editor-header">
+      <a href="main.html" id="editor-back-btn" class="back-link">← Library</a>
+      <div class="editor-heading">
+        <p class="eyebrow">BEATMAP WORKSHOP</p>
+        <h1>Build your rhythm.</h1>
+      </div>
+      <div class="editor-actions">
+        <button id="editor-reset-btn" class="editor-ui-btn danger-btn" type="button">Clear notes</button>
+        <button id="editor-save-btn" class="editor-ui-btn highlight-btn" type="button">Save beatmap</button>
+      </div>
+    </header>
+
+    <section class="editor-settings" aria-label="Beatmap settings">
+      <label class="field map-title-field">
+        <span>Beatmap name</span>
+        <input type="text" id="editor-map-name" value="My Custom Beatmap" placeholder="Name your beatmap">
+      </label>
+      <label class="field">
+        <span>Save slot</span>
         <select id="editor-save-slot">
-          <option value="slot_1">Save Slot 1</option>
-          <option value="slot_2">Save Slot 2</option>
-          <option value="slot_3">Save Slot 3</option>
+          <option value="slot_1">Slot 01</option>
+          <option value="slot_2">Slot 02</option>
+          <option value="slot_3">Slot 03</option>
         </select>
-      </div>
-
-      <!-- Rhythm Settings -->
-      <div class="meta-input-group rhythm-settings">
-        <label for="editor-bpm-input">BPM:</label>
+      </label>
+      <label class="field">
+        <span>Tempo <small>BPM</small></span>
         <input type="number" id="editor-bpm-input" value="120" min="40" max="300">
-        <label for="editor-snap-select">Snap:</label>
+      </label>
+      <label class="field">
+        <span>Grid snap</span>
         <select id="editor-snap-select">
-          <option value="4">1/4</option>
-          <option value="8">1/8</option>
-          <option value="16">1/16</option>
+          <option value="4">1/4 note</option>
+          <option value="8">1/8 note</option>
+          <option value="16">1/16 note</option>
         </select>
-      </div>
+      </label>
+      <label class="field">
+        <span>Cover image <small>optional</small></span>
+        <input type="url" id="editor-cover-input" placeholder="Paste an image URL">
+      </label>
+    </section>
 
-      <!-- Audio Loading Tools -->
-      <div class="audio-input-group">
-        <label class="file-upload-btn">
-          📁 Load Audio
-          <input type="file" id="audio-file-loader" accept="audio/*, .mp3, .wav, .m4a, .ogg">
+    <section class="audio-panel" aria-label="Audio source">
+      <div class="audio-panel-heading">
+        <div>
+          <p class="eyebrow">SOUND</p>
+          <h2>Choose a track</h2>
+        </div>
+        <label class="field audio-select-field">
+          <span>Audio source</span>
+          <select id="audio-source-select">
+            <option value="none">No audio — silent preview</option>
+            <option value="pulse">Built-in · Pulse drive</option>
+            <option value="chill">Built-in · Soft steps</option>
+            <option value="arcade">Built-in · Neon arcade</option>
+            <option value="external">My own audio</option>
+          </select>
         </label>
-        <input type="text" id="audio-url-loader" placeholder="Or paste audio URL...">
-        <button id="audio-url-btn" class="editor-ui-btn" type="button">Load</button>
       </div>
+      <p class="audio-help">Built-in tracks are ready to use. The silent option still lets you map to the BPM grid. Upload a file or paste a URL only if you prefer your own music.</p>
+      <div id="external-audio-controls" class="external-audio-controls" hidden>
+        <label class="file-upload-btn">
+          <span>Choose audio file</span>
+          <input type="file" id="audio-file-loader" accept="audio/*">
+        </label>
+        <div class="url-audio-control">
+          <input type="url" id="audio-url-loader" placeholder="https://example.com/track.mp3">
+          <button id="audio-url-btn" class="editor-ui-btn" type="button">Load URL</button>
+        </div>
+        <span id="audio-file-name" class="audio-file-name">No custom track loaded</span>
+      </div>
+    </section>
 
-      <!-- Save & Reset Actions -->
-      <div class="meta-input-group">
-        <button id="editor-reset-btn" class="editor-ui-btn danger-btn" type="button">Remove All</button>
-        <button id="editor-save-btn" class="editor-ui-btn highlight-btn" type="button">💾 Save Map Slot</button>
-      </div>
-    </div>
-    
-    <!-- Standard Classic Timeline Bar -->
-    <div class="editor-bottom-controls">
-      <button id="editor-play-toggle" class="editor-ui-btn" type="button" disabled>▶ Play</button>
-      <div class="time-display"><span id="current-time-txt">00:00.00</span></div>
-      <input type="range" id="editor-timeline" min="0" value="0" step="0.001" disabled>
-    </div>
-  </div>
+    <section class="editor-stage" aria-label="Beatmap canvas">
+      <div class="stage-hint"><span class="hint-dot"></span> Click to place · Right-click a note to remove</div>
+      <div class="stage-note-count"><strong id="editor-note-count">0</strong> notes</div>
+      <canvas id="gameCanvas" tabindex="0" role="img" aria-label="Click to place notes on the beatmap"></canvas>
+    </section>
+
+    <footer class="editor-bottom-controls">
+      <button id="editor-play-toggle" class="editor-ui-btn play-toggle" type="button">▶ Preview</button>
+      <div class="time-display" id="current-time-txt">00:00.00</div>
+      <input type="range" id="editor-timeline" min="0" max="60000" value="0" step="10" aria-label="Track position">
+      <span class="timeline-end" id="timeline-end">01:00</span>
+      <span id="editor-status" class="editor-status" role="status" aria-live="polite"></span>
+    </footer>
+  </main>
 
   <audio id="editor-audio-node" preload="auto"></audio>
-  <canvas id="gameCanvas" tabindex="0" role="img" aria-label="Editor design workspace"></canvas>
-
-  <script src="main.js" defer></script>
+  <script src="audio-presets.js" defer></script>
+  <script src="editor.js" defer></script>
 </body>
 </html>
